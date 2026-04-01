@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#08090d">
+<title>Memo — Assistente Personale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- Firebase SDK -->
+
+<script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-messaging-compat.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+:root{
+  --bg-deep:#08090d;
+  --bg-base:#0d0f14;
+  --bg-elevated:#131620;
+  --bg-surface:#1a1d2a;
+  --bg-hover:#1f2336;
+  --bg-glass:rgba(19,22,32,.72);
+  --accent:#00c2a8;
+  --accent-dim:#00c2a830;
+  --accent-glow:#00c2a812;
+  --accent-soft:#0a2e2a;
+  --user-bg:linear-gradient(135deg,#0f2a35 0%,#122230 100%);
+  --bot-bg:var(--bg-elevated);
+  --bot-border:rgba(255,255,255,.04);
+  --text-primary:#eaedf3;
+  --text-secondary:#7a8099;
+  --text-tertiary:#454966;
+  --green:#22c966;
+  --green-dim:#22c96620;
+  --orange:#f0943a;
+  --orange-dim:#f0943a20;
+  --red:#f05454;
+  --red-dim:#f0545420;
+  --blue:#4a9af5;
+  --blue-dim:#4a9af520;
+  --purple:#a478f0;
+  --purple-dim:#a478f020;
+  --radius-sm:10px;
+  --radius-md:16px;
+  --radius-lg:22px;
+  --radius-xl:28px;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --font:'Outfit',system-ui,sans-serif;
+  --mono:'Geist Mono',monospace;
+}
+
+html,body{
+  height:100%;overflow:hidden;
+  background:var(--bg-deep);color:var(--text-primary);
+  font-family:var(--font);font-size:15px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+
+#app{
+  display:flex;flex-direction:column;
+  height:100vh;height:100dvh;
+  max-width:480px;margin:0 auto;
+  position:relative;
+  background:var(--bg-base);
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.015'/%3E%3C/svg%3E");
+}
+
+/* ─── HEADER ─── */
+.hdr{
+  padding:calc(var(--safe-t) + 14px) 20px 14px;
+  display:flex;align-items:center;gap:14px;
+  background:linear-gradient(180deg,rgba(13,15,20,.98) 0%,rgba(13,15,20,.85) 100%);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-bottom:1px solid rgba(255,255,255,.03);
+  position:relative;z-index:20;
+}
+.hdr-avatar{
+  width:44px;height:44px;border-radius:14px;
+  background:linear-gradient(135deg,#00c2a8 0%,#007a8a 100%);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;flex-shrink:0;
+  box-shadow:0 4px 20px rgba(0,194,168,.2),inset 0 1px 0 rgba(255,255,255,.15);
+}
+.hdr-avatar svg{width:22px;height:22px}
+.hdr-pulse{
+  position:absolute;bottom:-1px;right:-1px;width:13px;height:13px;
+  border-radius:50%;background:var(--green);
+  border:2.5px solid var(--bg-base);
+  box-shadow:0 0 8px rgba(34,201,102,.5);
+}
+.hdr-info{flex:1;min-width:0}
+.hdr-name{
+  font-size:17px;font-weight:600;letter-spacing:-.4px;
+  background:linear-gradient(135deg,var(--text-primary) 0%,#c0c6d8 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hdr-sub{font-size:11.5px;color:var(--text-tertiary);font-weight:400;letter-spacing:.2px;margin-top:1px}
+.hdr-sub.connected{color:var(--green)}
+.hdr-sub.offline{color:var(--orange)}
+.hdr-actions{display:flex;gap:4px}
+.hdr-btn{
+  width:38px;height:38px;border-radius:12px;border:none;
+  background:var(--bg-surface);color:var(--text-secondary);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .2s cubic-bezier(.4,0,.2,1);
+  border:1px solid rgba(255,255,255,.03);
+}
+.hdr-btn:active{transform:scale(.92);background:var(--bg-hover)}
+.hdr-btn svg{width:17px;height:17px}
+
+/* ─── QUICK ACTIONS ─── */
+.qbar{
+  display:flex;gap:8px;padding:12px 20px 8px;
+  overflow-x:auto;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.qbar::-webkit-scrollbar{display:none}
+.qchip{
+  white-space:nowrap;padding:8px 16px;border-radius:12px;
+  background:var(--bg-elevated);
+  color:var(--text-secondary);
+  border:1px solid rgba(255,255,255,.04);
+  font-size:13px;font-weight:500;cursor:pointer;
+  transition:all .2s;flex-shrink:0;
+  font-family:var(--font);letter-spacing:-.1px;
+}
+.qchip:active{
+  background:var(--accent-soft);color:var(--accent);
+  border-color:var(--accent-dim);transform:scale(.96);
+}
+.qchip .qi{margin-right:5px;font-size:14px}
+
+/* ─── CHAT ─── */
+.chat{
+  flex:1;overflow-y:auto;overflow-x:hidden;
+  padding:14px 16px 8px;
+  scroll-behavior:smooth;
+  -webkit-overflow-scrolling:touch;
+}
+.chat::-webkit-scrollbar{width:0}
+
+.m{display:flex;margin-bottom:8px;opacity:0;animation:mIn .4s cubic-bezier(.22,1,.36,1) forwards}
+.m.bot{justify-content:flex-start}
+.m.usr{justify-content:flex-end}
+.m.no-anim{animation:none;opacity:1}
+@keyframes mIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+
+.bbl{
+  max-width:82%;padding:12px 16px;
+  position:relative;font-size:14px;line-height:1.6;
+  word-wrap:break-word;letter-spacing:-.1px;
+}
+.bot .bbl{
+  background:var(--bot-bg);color:var(--text-primary);
+  border-radius:4px var(--radius-lg) var(--radius-lg) var(--radius-lg);
+  border:1px solid var(--bot-border);
+  box-shadow:0 2px 12px rgba(0,0,0,.15);
+}
+.usr .bbl{
+  background:var(--user-bg);color:var(--text-primary);
+  border-radius:var(--radius-lg) var(--radius-lg) 4px var(--radius-lg);
+  border:1px solid rgba(0,194,168,.08);
+  box-shadow:0 2px 12px rgba(0,0,0,.12);
+}
+.bbl .ts{
+  font-size:10px;color:var(--text-tertiary);
+  margin-top:6px;display:flex;align-items:center;gap:4px;
+  justify-content:flex-end;font-family:var(--mono);font-weight:400;
+}
+.bbl strong{color:var(--accent);font-weight:600}
+.bbl em{font-style:normal;color:var(--text-tertiary);font-size:12px}
+.bbl code{
+  font-family:var(--mono);font-size:12px;font-weight:500;
+  background:rgba(255,255,255,.05);padding:2px 7px;border-radius:6px;
+  color:var(--accent);border:1px solid rgba(255,255,255,.04);
+}
+
+.tag{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 10px;border-radius:8px;
+  font-size:10.5px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;
+  margin-bottom:8px;font-family:var(--mono);
+}
+.t-rem{background:var(--green-dim);color:var(--green)}
+.t-lst{background:var(--blue-dim);color:var(--blue)}
+.t-exp{background:var(--orange-dim);color:var(--orange)}
+.t-note{background:var(--purple-dim);color:var(--purple)}
+.t-del{background:var(--red-dim);color:var(--red)}
+.t-sys{background:rgba(255,255,255,.05);color:var(--text-secondary)}
+.t-push{background:var(--accent-dim);color:var(--accent)}
+
+.bbl .items{margin:8px 0 4px;padding:0;list-style:none}
+.bbl .items li{
+  padding:7px 10px;margin:3px 0;
+  border-radius:var(--radius-sm);
+  background:rgba(255,255,255,.025);
+  font-size:13px;display:flex;align-items:center;gap:8px;
+  border:1px solid rgba(255,255,255,.02);
+}
+.bbl .items li .ck{
+  width:18px;height:18px;border-radius:6px;flex-shrink:0;
+  border:1.5px solid var(--text-tertiary);
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;color:transparent;
+}
+.bbl .items li.done{color:var(--text-tertiary);text-decoration:line-through}
+.bbl .items li.done .ck{background:var(--green);border-color:var(--green);color:#fff}
+
+.exp-card{
+  background:rgba(0,0,0,.2);border-radius:var(--radius-md);
+  padding:10px 14px;margin-top:10px;
+  border:1px solid rgba(255,255,255,.03);
+}
+.exp-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px;border-bottom:1px solid rgba(255,255,255,.03)}
+.exp-row:last-child{border-bottom:none}
+.exp-row .lbl{color:var(--text-secondary);display:flex;align-items:center;gap:6px}
+.exp-row .lbl .dt{font-family:var(--mono);font-size:11px;color:var(--text-tertiary);min-width:40px}
+.exp-row .amt{font-family:var(--mono);font-weight:600;color:var(--orange)}
+.exp-row.total{padding-top:10px;margin-top:4px;border-top:1px solid rgba(255,255,255,.06);border-bottom:none}
+.exp-row.total .lbl{color:var(--text-primary);font-weight:600}
+.exp-row.total .amt{color:var(--accent);font-size:15px}
+
+.dsep{text-align:center;margin:20px 0 14px}
+.dsep span{
+  display:inline-block;padding:5px 16px;border-radius:10px;
+  font-size:11px;color:var(--text-tertiary);font-weight:500;
+  background:var(--bg-elevated);
+  border:1px solid rgba(255,255,255,.03);
+  letter-spacing:.3px;font-family:var(--mono);
+}
+
+.dots{display:flex;gap:5px;padding:6px 2px;align-items:center}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--text-tertiary);animation:pulse 1.2s ease-in-out infinite;display:block}
+.dots i:nth-child(2){animation-delay:.15s}
+.dots i:nth-child(3){animation-delay:.3s}
+@keyframes pulse{0%,100%{opacity:.25;transform:scale(.85)}50%{opacity:.9;transform:scale(1)}}
+
+/* ─── INPUT ─── */
+.ibar{
+  padding:10px 16px calc(var(--safe-b) + 12px);
+  background:linear-gradient(0deg,var(--bg-base) 60%,transparent 100%);
+  display:flex;align-items:flex-end;gap:10px;
+  position:relative;
+}
+.ibar::before{
+  content:'';position:absolute;top:-20px;left:0;right:0;height:20px;
+  background:linear-gradient(0deg,var(--bg-base),transparent);
+  pointer-events:none;
+}
+.iwrap{
+  flex:1;display:flex;align-items:flex-end;
+  background:var(--bg-elevated);
+  border-radius:var(--radius-lg);
+  border:1px solid rgba(255,255,255,.05);
+  padding:4px 6px 4px 18px;
+  transition:border-color .25s,box-shadow .25s;
+}
+.iwrap:focus-within{
+  border-color:rgba(0,194,168,.2);
+  box-shadow:0 0 0 3px rgba(0,194,168,.06);
+}
+#mi{
+  flex:1;background:none;border:none;outline:none;
+  color:var(--text-primary);font-family:var(--font);font-size:15px;
+  font-weight:400;letter-spacing:-.1px;
+  resize:none;max-height:100px;min-height:26px;line-height:26px;
+  padding:8px 0;
+}
+#mi::placeholder{color:var(--text-tertiary);font-weight:400}
+.sbtn{
+  width:40px;height:40px;border-radius:14px;border:none;
+  background:linear-gradient(135deg,var(--accent) 0%,#009a88 100%);
+  color:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;flex-shrink:0;
+  box-shadow:0 4px 16px rgba(0,194,168,.25);
+}
+.sbtn:active{transform:scale(.9)}
+.sbtn svg{width:18px;height:18px;margin-left:1px}
+
+/* ─── PANELS ─── */
+.overlay{
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(6px);
+  z-index:100;opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.overlay.on{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;bottom:0;left:0;right:0;
+  max-width:480px;margin:0 auto;
+  background:var(--bg-elevated);
+  border-radius:var(--radius-xl) var(--radius-xl) 0 0;
+  padding:12px 20px calc(var(--safe-b) + 20px);
+  max-height:72vh;overflow-y:auto;
+  transform:translateY(100%);
+  transition:transform .4s cubic-bezier(.22,1,.36,1);
+  z-index:101;
+  border-top:1px solid rgba(255,255,255,.05);
+  box-shadow:0 -10px 50px rgba(0,0,0,.4);
+}
+.overlay.on .sheet{transform:translateY(0)}
+.sheet::-webkit-scrollbar{width:0}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--bg-hover);margin:0 auto 18px}
+.sheet h3{font-size:15px;font-weight:600;margin-bottom:14px;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
+.sitem{
+  display:flex;align-items:center;gap:14px;padding:13px 12px;
+  border-radius:var(--radius-md);cursor:pointer;transition:background .15s;border:1px solid transparent;
+}
+.sitem:active{background:var(--bg-hover);border-color:rgba(255,255,255,.03)}
+.sicon{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
+.sitem-t{font-size:14px;font-weight:500;letter-spacing:-.1px}
+.sitem-d{font-size:12px;color:var(--text-tertiary);margin-top:2px;font-weight:400}
+
+/* ─── NOTIFICATION BANNER ─── */
+.notif-banner{
+  position:fixed;top:calc(var(--safe-t) + 10px);left:16px;right:16px;
+  max-width:448px;margin:0 auto;
+  background:var(--bg-surface);
+  border:1px solid rgba(0,194,168,.15);
+  border-radius:var(--radius-md);
+  padding:14px 16px;z-index:200;
+  display:flex;align-items:flex-start;gap:12px;
+  box-shadow:0 8px 40px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.03);
+  backdrop-filter:blur(20px);
+  transform:translateY(-120%);opacity:0;
+  transition:all .4s cubic-bezier(.22,1,.36,1);
+}
+.notif-banner.show{transform:translateY(0);opacity:1}
+.notif-icon{width:38px;height:38px;border-radius:11px;background:var(--green-dim);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.notif-body{flex:1;min-width:0}
+.notif-title{font-size:12px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;font-family:var(--mono)}
+.notif-text{font-size:14px;margin-top:3px;color:var(--text-primary);font-weight:500}
+.notif-close{width:28px;height:28px;border-radius:8px;border:none;background:rgba(255,255,255,.05);color:var(--text-tertiary);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+
+/* Permission card */
+.perm-card{
+  background:linear-gradient(135deg,var(--accent-soft) 0%,var(--bg-elevated) 100%);
+  border:1px solid rgba(0,194,168,.12);
+  border-radius:var(--radius-md);padding:14px 16px;margin:8px 0;
+}
+.perm-card p{font-size:13px;color:var(--text-secondary);margin-bottom:10px}
+.perm-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:8px 18px;border-radius:10px;border:none;
+  background:var(--accent);color:#000;font-family:var(--font);
+  font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;
+}
+.perm-btn:active{transform:scale(.96);opacity:.8}
+
+/* Status indicator */
+.push-status{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 8px;border-radius:6px;
+  font-size:10px;font-family:var(--mono);font-weight:500;
+}
+.push-on{background:var(--green-dim);color:var(--green)}
+.push-off{background:var(--orange-dim);color:var(--orange)}
+
+@media(max-width:380px){
+  .bbl{max-width:88%;padding:10px 13px;font-size:13px}
+  .hdr{padding-left:14px;padding-right:14px}
+}
+</style>
+
+</head>
+<body>
+
+<div id="app">
+  <div class="hdr">
+    <div class="hdr-avatar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      <div class="hdr-pulse"></div>
+    </div>
+    <div class="hdr-info">
+      <div class="hdr-name">Memo</div>
+      <div class="hdr-sub" id="hdrSub">Assistente personale</div>
+    </div>
+    <div class="hdr-actions">
+      <button class="hdr-btn" onclick="showSheet('stats')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="12" width="4" height="9" rx="1.5"/><rect x="10" y="7" width="4" height="14" rx="1.5"/><rect x="17" y="3" width="4" height="18" rx="1.5"/></svg>
+      </button>
+      <button class="hdr-btn" onclick="showSheet('help')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 015.12-1.13C15.16 8.72 14 10 12 10.5V12.5m0 3.5h.01"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="qbar">
+    <div class="qchip" onclick="qsend('aiuto')"><span class="qi">✦</span>Guida</div>
+    <div class="qchip" onclick="qsend('le mie liste')"><span class="qi">☰</span>Liste</div>
+    <div class="qchip" onclick="qsend('le mie note')"><span class="qi">✎</span>Note</div>
+    <div class="qchip" onclick="qsend('spese del mese')"><span class="qi">◎</span>Spese</div>
+    <div class="qchip" onclick="qsend('promemoria attivi')"><span class="qi">◷</span>Promemoria</div>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="ibar">
+    <div class="iwrap">
+      <textarea id="mi" rows="1" placeholder="Scrivi un comando…" enterkeyhint="send"></textarea>
+    </div>
+    <button class="sbtn" onclick="send()">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="notif-banner" id="notifBanner">
+  <div class="notif-icon">⏰</div>
+  <div class="notif-body">
+    <div class="notif-title">Promemoria</div>
+    <div class="notif-text" id="notifText"></div>
+  </div>
+  <button class="notif-close" onclick="hideNotif()">✕</button>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeSheet()">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="grab"></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<script>
+// ╔══════════════════════════════════════════════════════════╗
+// ║  🔥 FIREBASE CONFIG — SOSTITUISCI CON I TUOI DATI      ║
+// ╚══════════════════════════════════════════════════════════╝
+const FIREBASE_CONFIG = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+// VAPID key dalla console Firebase > Cloud Messaging > Web Push certificates
+const VAPID_KEY = "YOUR_VAPID_KEY";
+// ═══════════════════════════════════════════════════════════
+
+// ═══════════ FIREBASE INIT ═══════════
+let fbApp, fbDb, fbMsg, fcmToken = null;
+let firebaseReady = false;
+
+function initFirebase() {
+  try {
+    fbApp = firebase.initializeApp(FIREBASE_CONFIG);
+    fbDb = firebase.firestore();
+    fbMsg = firebase.messaging();
+
+    // Foreground message handler
+    fbMsg.onMessage((payload) => {
+      const d = payload.data || {};
+      showNotif(d.body || 'Hai un promemoria!');
+      botSay(`<span class="tag t-rem">⏰ PROMEMORIA</span><br><strong>${esc(d.body || 'Promemoria')}</strong><br><em>È il momento!</em>`);
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    });
+
+    firebaseReady = true;
+    updateStatus();
+    console.log('[Memo] Firebase inizializzato');
+  } catch (e) {
+    console.warn('[Memo] Firebase non disponibile, modalità offline:', e.message);
+    updateStatus();
+  }
+}
+
+async function getFcmToken() {
+  if (!firebaseReady || !fbMsg) return null;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/firebase-messaging-sw.js');
+    const token = await fbMsg.getToken({
+      vapidKey: VAPID_KEY,
+      serviceWorkerRegistration: reg
+    });
+    fcmToken = token;
+    localStorage.setItem('memo_fcm_token', token);
+    console.log('[Memo] FCM Token ottenuto');
+    return token;
+  } catch (e) {
+    console.warn('[Memo] FCM token error:', e.message);
+    // Fallback: try stored token
+    fcmToken = localStorage.getItem('memo_fcm_token');
+    return fcmToken;
+  }
+}
+
+// Save reminder to Firestore for Cloud Function push
+async function saveReminderToCloud(rem) {
+  if (!firebaseReady || !fbDb || !fcmToken) return;
+  try {
+    await fbDb.collection('reminders').doc(String(rem.id)).set({
+      text: rem.text,
+      when: rem.when,
+      token: fcmToken,
+      fired: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    console.log('[Memo] Reminder synced to Firestore');
+  } catch (e) {
+    console.warn('[Memo] Firestore write failed:', e.message);
+  }
+}
+
+async function deleteReminderFromCloud(id) {
+  if (!firebaseReady || !fbDb) return;
+  try { await fbDb.collection('reminders').doc(String(id)).delete(); } catch (e) {}
+}
+
+function updateStatus() {
+  const sub = document.getElementById('hdrSub');
+  if (firebaseReady && fcmToken) {
+    sub.textContent = 'Push attive · Sempre attivo';
+    sub.className = 'hdr-sub connected';
+  } else if (firebaseReady) {
+    sub.textContent = 'Online · Notifiche locali';
+    sub.className = 'hdr-sub';
+  } else {
+    sub.textContent = 'Offline · Notifiche locali';
+    sub.className = 'hdr-sub offline';
+  }
+}
+
+// ═══════════ LOCAL STORE ═══════════
+const K = 'memo_v3';
+const def = () => ({ lists: {}, notes: [], expenses: [], reminders: [], notifPerm: false });
+let D;
+try { D = JSON.parse(localStorage.getItem(K)) || def() } catch (e) { D = def() }
+const save = () => localStorage.setItem(K, JSON.stringify(D));
+
+// ═══════════ HELPERS ═══════════
+const $ = s => document.getElementById(s);
+const now = () => new Date();
+const hm = d => (d || now()).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const dmy = d => (d || now()).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+const dm = d => (d || now()).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+const my = d => (d || now()).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// ═══════════ CHAT ENGINE ═══════════
+const chat = $('chat');
+let lastDate = '';
+
+function dateSep(d) {
+  const s = dmy(d); if (s === lastDate) return; lastDate = s;
+  const el = document.createElement('div'); el.className = 'dsep';
+  el.innerHTML = `<span>${s}</span>`; chat.appendChild(el);
+}
+
+function addMsg(html, isBot, noAnim) {
+  dateSep(now());
+  const w = document.createElement('div');
+  w.className = `m ${isBot ? 'bot' : 'usr'}${noAnim ? ' no-anim' : ''}`;
+  w.innerHTML = `<div class="bbl">${html}<div class="ts">${hm()}</div></div>`;
+  chat.appendChild(w);
+  requestAnimationFrame(() => chat.scrollTop = chat.scrollHeight);
+}
+
+function botSay(html, delay) {
+  delay = delay || 350 + Math.random() * 200;
+  const t = document.createElement('div');
+  t.className = 'm bot no-anim';
+  t.innerHTML = `<div class="bbl"><div class="dots"><i></i><i></i><i></i></div></div>`;
+  chat.appendChild(t); chat.scrollTop = chat.scrollHeight;
+  setTimeout(() => { t.remove(); addMsg(html, true) }, delay);
+}
+
+// ═══════════ INPUT ═══════════
+const mi = $('mi');
+mi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } });
+mi.addEventListener('input', () => { mi.style.height = 'auto'; mi.style.height = Math.min(mi.scrollHeight, 100) + 'px' });
+
+function send() {
+  const raw = mi.value.trim(); if (!raw) return;
+  mi.value = ''; mi.style.height = 'auto';
+  addMsg(esc(raw), false);
+  setTimeout(() => parse(raw.toLowerCase(), raw), 120);
+}
+function qsend(c) { addMsg(esc(c), false); setTimeout(() => parse(c.toLowerCase(), c), 120) }
+
+// ═══════════ COMMAND PARSER ═══════════
+function parse(c, o) {
+  if (/^(aiuto|help|\?|comandi|guida)$/.test(c)) return botSay(helpHTML());
+  if (c.startsWith('ricordami ')) return mkReminder(c.slice(10), o.slice(10));
+  if (/^(promemoria|promemoria attivi|i miei promemoria)$/.test(c)) return listReminders();
+  if (c.startsWith('elimina promemoria ')) return delReminder(c.slice(19));
+  if (c.startsWith('crea lista ')) return mkList(o.slice(11));
+  if (c.startsWith('aggiungi ') && c.includes(' alla lista ')) return addItem(o);
+  if (c.startsWith('rimuovi ') && c.includes(' dalla lista ')) return rmItem(o);
+  if (c.startsWith('spunta ') && c.includes(' nella lista ')) return chkItem(o);
+  if (c.startsWith('mostra lista ') || c.startsWith('vedi lista ')) return showList(o.slice(c.startsWith('mostra') ? 13 : 11));
+  if (/^(le mie liste|liste)$/.test(c)) return allLists();
+  if (c.startsWith('elimina lista ')) return delList(o.slice(14));
+  if (c.startsWith('svuota lista ')) return clrList(o.slice(13));
+  if (c.startsWith('spesa ') || c.startsWith('ho speso ')) return mkExpense(o);
+  if (/^(spese del mese|spese|le mie spese)$/.test(c)) return monthExpenses();
+  if (/^(spese di oggi|spese oggi)$/.test(c)) return todayExpenses();
+  if (c.startsWith('elimina spesa ')) return delExpense(c.slice(14));
+  if (c.startsWith('nota ')) return mkNote(o.slice(5));
+  if (/^(le mie note|note)$/.test(c)) return listNotes();
+  if (c.startsWith('elimina nota ')) return delNote(c.slice(13));
+  if (c.startsWith('cerca nota ') || c.startsWith('cerca ')) return searchNotes(c.includes('cerca nota ') ? c.slice(11) : c.slice(6));
+  if (/^(statistiche|stats)$/.test(c)) return showStats();
+  if (c === 'reset tutto') { D = def(); save(); return botSay(`<span class="tag t-del">RESET</span><br>Tutti i dati cancellati.`) }
+  if (c === 'attiva notifiche' || c === 'notifiche') return reqNotifPerm();
+  if (c === 'stato push' || c === 'stato notifiche') return pushStatus();
+  botSay(`Non ho riconosciuto il comando.<br>Scrivi <strong>aiuto</strong> per la lista completa.`);
+}
+
+// ═══════════ HELP ═══════════
+function helpHTML() {
+  return `<span class="tag t-sys">✦ GUIDA COMANDI</span><br><br>
+<span class="tag t-rem">◷ PROMEMORIA</span><br>
+<code>ricordami [cosa] alle [HH:MM]</code><br>
+<code>ricordami [cosa] tra [N] minuti</code><br>
+<code>promemoria attivi</code><br>
+<code>elimina promemoria [N]</code><br><br>
+<span class="tag t-lst">☰ LISTE</span><br>
+<code>crea lista [nome]</code><br>
+<code>aggiungi [item] alla lista [nome]</code><br>
+<code>rimuovi [item] dalla lista [nome]</code><br>
+<code>spunta [item] nella lista [nome]</code><br>
+<code>mostra lista [nome]</code> · <code>le mie liste</code><br><br>
+<span class="tag t-exp">◎ SPESE</span><br>
+<code>spesa [importo]€ [descrizione]</code><br>
+<code>ho speso [importo] per [cosa]</code><br>
+<code>spese del mese</code> · <code>spese di oggi</code><br><br>
+<span class="tag t-note">✎ NOTE</span><br>
+<code>nota [testo]</code><br>
+<code>le mie note</code> · <code>cerca [parola]</code><br>
+<code>elimina nota [N]</code><br><br>
+<span class="tag t-push">🔔 NOTIFICHE</span><br>
+<code>attiva notifiche</code> · <code>stato push</code><br>
+<code>statistiche</code>`;
+}
+
+// ═══════════ REMINDERS ═══════════
+function mkReminder(c, o) {
+  let what, when;
+  const mA = c.match(/(.+)\s+alle?\s+(\d{1,2})[:\.](\d{2})$/i);
+  if (mA) { what = o.match(/(.+)\s+alle?\s+\d/i)[1].trim(); const t = new Date(); t.setHours(+mA[2], +mA[3], 0, 0); if (t <= now()) t.setDate(t.getDate() + 1); when = t.getTime() }
+  if (!when) { const mT = c.match(/(.+)\s+tra\s+(\d+)\s*(minut[oi]|or[ae]|h|min)/i); if (mT) { what = o.match(/(.+)\s+tra\s+\d/i)[1].trim(); when = Date.now() + parseInt(mT[2]) * (/or|h/i.test(mT[3]) ? 3600000 : 60000) } }
+  if (!what || !when) return botSay(`Formato:<br><code>ricordami [cosa] alle [HH:MM]</code><br><code>ricordami [cosa] tra [N] minuti</code>`);
+
+  const r = { id: Date.now(), text: what, when, fired: false };
+  D.reminders.push(r); save();
+  scheduleLocal(r);
+  saveReminderToCloud(r); // 🔥 Sync to Firebase
+
+  const wd = new Date(when);
+  const pushLabel = fcmToken
+    ? `<br><span class="push-status push-on">🔔 Push attiva</span>`
+    : `<br><span class="push-status push-off">⚡ Solo locale</span>`;
+
+  botSay(`<span class="tag t-rem">◷ PROMEMORIA</span><br>
+<strong>${esc(what)}</strong><br>
+${wd.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })} alle ${hm(wd)}${pushLabel}`);
+}
+
+function scheduleLocal(r) {
+  const ms = r.when - Date.now(); if (ms <= 0) return;
+  setTimeout(() => {
+    if (r.fired) return; // Already handled by FCM
+    r.fired = true; save();
+    showNotif(r.text);
+    botSay(`<span class="tag t-rem">⏰ PROMEMORIA</span><br><strong>${esc(r.text)}</strong><br><em>È il momento!</em>`);
+    fireLocalNotif('Memo — Promemoria', r.text);
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  }, Math.min(ms, 2147483647));
+}
+
+function listReminders() {
+  const a = D.reminders.filter(r => !r.fired && r.when > Date.now()).sort((a, b) => a.when - b.when);
+  if (!a.length) return botSay(`<span class="tag t-rem">◷ PROMEMORIA</span><br>Nessun promemoria attivo.`);
+  let h = `<span class="tag t-rem">◷ PROMEMORIA ATTIVI</span><ul class="items">`;
+  a.forEach((r, i) => {
+    const d = new Date(r.when);
+    h += `<li><div class="ck">◷</div><div><strong>${esc(r.text)}</strong><br><em>${dm(d)} alle ${hm(d)} · #${i + 1}</em></div></li>`;
+  });
+  botSay(h + '</ul>');
+}
+
+function delReminder(n) {
+  const a = D.reminders.filter(r => !r.fired && r.when > Date.now()).sort((a, b) => a.when - b.when);
+  const i = parseInt(n) - 1;
+  if (isNaN(i) || i < 0 || i >= a.length) return botSay('Numero non valido.');
+  const r = a[i]; D.reminders = D.reminders.filter(x => x.id !== r.id); save();
+  deleteReminderFromCloud(r.id);
+  botSay(`<span class="tag t-del">ELIMINATO</span> "${esc(r.text)}" rimosso.`);
+}
+
+// ═══════════ LISTS ═══════════
+function mkList(name) {
+  name = name.trim(); if (!name) return botSay('Specifica il nome: <code>crea lista [nome]</code>');
+  const k = name.toLowerCase();
+  if (D.lists[k]) return botSay(`La lista "<strong>${esc(name)}</strong>" esiste già.`);
+  D.lists[k] = { name, items: [], created: Date.now() }; save();
+  botSay(`<span class="tag t-lst">☰ LISTA</span><br>"<strong>${esc(name)}</strong>" creata.<br>Aggiungi con: <code>aggiungi [item] alla lista ${esc(name)}</code>`);
+}
+
+function addItem(o) {
+  const m = o.match(/^aggiungi\s+(.+)\s+alla\s+lista\s+(.+)$/i);
+  if (!m) return botSay('Formato: <code>aggiungi [item] alla lista [nome]</code>');
+  const item = m[1].trim(), ln = m[2].trim(), k = ln.toLowerCase();
+  if (!D.lists[k]) D.lists[k] = { name: ln, items: [], created: Date.now() };
+  D.lists[k].items.push({ text: item, done: false }); save();
+  botSay(`<span class="tag t-lst">☰ ${esc(D.lists[k].name)}</span><br>+ <strong>${esc(item)}</strong> <em>(${D.lists[k].items.length} elementi)</em>`);
+}
+
+function rmItem(o) {
+  const m = o.match(/^rimuovi\s+(.+)\s+dalla\s+lista\s+(.+)$/i);
+  if (!m) return botSay('Formato: <code>rimuovi [item] dalla lista [nome]</code>');
+  const it = m[1].trim().toLowerCase(), k = m[2].trim().toLowerCase();
+  if (!D.lists[k]) return botSay('Lista non trovata.');
+  const ix = D.lists[k].items.findIndex(i => i.text.toLowerCase() === it);
+  if (ix === -1) return botSay('Elemento non trovato.');
+  D.lists[k].items.splice(ix, 1); save();
+  botSay(`<span class="tag t-del">RIMOSSO</span> da <strong>${esc(D.lists[k].name)}</strong>`);
+}
+
+function chkItem(o) {
+  const m = o.match(/^spunta\s+(.+)\s+nella\s+lista\s+(.+)$/i);
+  if (!m) return botSay('Formato: <code>spunta [item] nella lista [nome]</code>');
+  const it = m[1].trim().toLowerCase(), k = m[2].trim().toLowerCase();
+  if (!D.lists[k]) return botSay('Lista non trovata.');
+  const f = D.lists[k].items.find(i => i.text.toLowerCase() === it);
+  if (!f) return botSay('Elemento non trovato.');
+  f.done = !f.done; save();
+  botSay(`${f.done ? '✓' : '○'} "<strong>${esc(f.text)}</strong>" ${f.done ? 'completato' : 'da fare'}`);
+}
+
+function showList(name) {
+  const k = name.trim().toLowerCase();
+  if (!D.lists[k]) return botSay('Lista non trovata.');
+  const l = D.lists[k];
+  if (!l.items.length) return botSay(`<span class="tag t-lst">☰ ${esc(l.name)}</span><br>La lista è vuota.`);
+  const dn = l.items.filter(i => i.done).length;
+  let h = `<span class="tag t-lst">☰ ${esc(l.name)}</span> <em>${dn}/${l.items.length}</em><ul class="items">`;
+  l.items.forEach(i => { h += `<li class="${i.done ? 'done' : ''}"><div class="ck">${i.done ? '✓' : '○'}</div>${esc(i.text)}</li>` });
+  botSay(h + '</ul>');
+}
+
+function allLists() {
+  const ks = Object.keys(D.lists);
+  if (!ks.length) return botSay(`Nessuna lista. Crea con <code>crea lista [nome]</code>`);
+  let h = `<span class="tag t-lst">☰ LE TUE LISTE</span><ul class="items">`;
+  ks.forEach(k => { const l = D.lists[k], dn = l.items.filter(i => i.done).length; h += `<li><div class="ck">☰</div><div><strong>${esc(l.name)}</strong><br><em>${l.items.length} el. · ${dn} ✓</em></div></li>` });
+  botSay(h + '</ul><br><em>Usa <code>mostra lista [nome]</code></em>');
+}
+function delList(name) { const k = name.trim().toLowerCase(); if (!D.lists[k]) return botSay('Lista non trovata.'); const n = D.lists[k].name; delete D.lists[k]; save(); botSay(`<span class="tag t-del">ELIMINATA</span> Lista "${esc(n)}" rimossa.`) }
+function clrList(name) { const k = name.trim().toLowerCase(); if (!D.lists[k]) return botSay('Lista non trovata.'); D.lists[k].items = []; save(); botSay(`Lista "<strong>${esc(D.lists[k].name)}</strong>" svuotata.`) }
+
+// ═══════════ EXPENSES ═══════════
+function mkExpense(o) {
+  let amt, desc;
+  const m1 = o.match(/^spesa\s+([\d.,]+)\s*€?\s*(.*)$/i);
+  if (m1) { amt = parseFloat(m1[1].replace(',', '.')); desc = m1[2].trim() || 'Spesa generica' }
+  if (!amt) { const m2 = o.match(/^ho speso\s+([\d.,]+)\s*€?\s*(?:per|in)?\s*(.*)$/i); if (m2) { amt = parseFloat(m2[1].replace(',', '.')); desc = m2[2].trim() || 'Spesa generica' } }
+  if (!amt || isNaN(amt)) return botSay('Formato: <code>spesa [importo] [descrizione]</code>');
+  D.expenses.push({ id: Date.now(), amount: amt, desc, date: Date.now() }); save();
+  botSay(`<span class="tag t-exp">◎ SPESA</span><br><strong>${amt.toFixed(2)}€</strong> — ${esc(desc)}<br><em>Totale mese: ${monthTotal().toFixed(2)}€</em>`);
+}
+
+function monthTotal() {
+  const n = now();
+  return D.expenses.filter(e => { const d = new Date(e.date); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear() }).reduce((s, e) => s + e.amount, 0);
+}
+
+function monthExpenses() {
+  const n = now();
+  const me = D.expenses.filter(e => { const d = new Date(e.date); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear() }).sort((a, b) => b.date - a.date);
+  if (!me.length) return botSay(`<span class="tag t-exp">◎ SPESE</span><br>Nessuna spesa questo mese.`);
+  let h = `<span class="tag t-exp">◎ SPESE — ${my()}</span><div class="exp-card">`;
+  me.forEach((e, i) => { const d = new Date(e.date); h += `<div class="exp-row"><span class="lbl"><span class="dt">${dm(d)}</span>${esc(e.desc)} <em>#${i + 1}</em></span><span class="amt">${e.amount.toFixed(2)}€</span></div>` });
+  h += `<div class="exp-row total"><span class="lbl">Totale</span><span class="amt">${me.reduce((s, e) => s + e.amount, 0).toFixed(2)}€</span></div></div>`;
+  botSay(h);
+}
+
+function todayExpenses() {
+  const n = now();
+  const te = D.expenses.filter(e => new Date(e.date).toDateString() === n.toDateString()).sort((a, b) => b.date - a.date);
+  if (!te.length) return botSay(`<span class="tag t-exp">◎ SPESE</span><br>Nessuna spesa oggi.`);
+  let h = `<span class="tag t-exp">◎ SPESE DI OGGI</span><div class="exp-card">`;
+  te.forEach(e => { h += `<div class="exp-row"><span class="lbl">${esc(e.desc)}</span><span class="amt">${e.amount.toFixed(2)}€</span></div>` });
+  h += `<div class="exp-row total"><span class="lbl">Totale</span><span class="amt">${te.reduce((s, e) => s + e.amount, 0).toFixed(2)}€</span></div></div>`;
+  botSay(h);
+}
+
+function delExpense(n) {
+  const nn = now();
+  const me = D.expenses.filter(e => { const d = new Date(e.date); return d.getMonth() === nn.getMonth() && d.getFullYear() === nn.getFullYear() }).sort((a, b) => b.date - a.date);
+  const i = parseInt(n) - 1;
+  if (isNaN(i) || i < 0 || i >= me.length) return botSay('Numero non valido.');
+  const exp = me[i]; D.expenses = D.expenses.filter(e => e.id !== exp.id); save();
+  botSay(`<span class="tag t-del">ELIMINATA</span> "${esc(exp.desc)}" (${exp.amount.toFixed(2)}€)`);
+}
+
+// ═══════════ NOTES ═══════════
+function mkNote(text) {
+  if (!text.trim()) return botSay('Scrivi: <code>nota [il tuo testo]</code>');
+  D.notes.push({ id: Date.now(), text: text.trim(), created: Date.now() }); save();
+  botSay(`<span class="tag t-note">✎ NOTA</span><br>"<strong>${esc(text.trim())}</strong>"<br><em>Nota #${D.notes.length}</em>`);
+}
+
+function listNotes() {
+  if (!D.notes.length) return botSay(`<span class="tag t-note">✎ NOTE</span><br>Nessuna nota. Usa <code>nota [testo]</code>`);
+  let h = `<span class="tag t-note">✎ LE TUE NOTE</span><ul class="items">`;
+  D.notes.slice().reverse().forEach((n, i) => { h += `<li><div class="ck" style="color:var(--purple);border-color:var(--purple)">✎</div><div><strong>${esc(n.text)}</strong><br><em>${dm(new Date(n.created))} · #${D.notes.length - i}</em></div></li>` });
+  botSay(h + '</ul>');
+}
+
+function delNote(n) {
+  const i = parseInt(n) - 1;
+  if (isNaN(i) || i < 0 || i >= D.notes.length) return botSay('Numero non valido.');
+  const note = D.notes[i]; D.notes.splice(i, 1); save();
+  botSay(`<span class="tag t-del">ELIMINATA</span> Nota "${esc(note.text)}" rimossa.`);
+}
+
+function searchNotes(q) {
+  if (!q.trim()) return botSay('Scrivi: <code>cerca [parola]</code>');
+  const ql = q.toLowerCase();
+  const found = D.notes.filter(n => n.text.toLowerCase().includes(ql));
+  if (!found.length) return botSay(`Nessun risultato per "<strong>${esc(q)}</strong>".`);
+  let h = `<span class="tag t-note">✎ RISULTATI</span> per "${esc(q)}"<ul class="items">`;
+  found.forEach(n => { h += `<li><div class="ck" style="color:var(--purple);border-color:var(--purple)">✎</div><div><strong>${esc(n.text)}</strong><br><em>${dm(new Date(n.created))}</em></div></li>` });
+  botSay(h + '</ul>');
+}
+
+// ═══════════ STATS ═══════════
+function showStats() {
+  const ar = D.reminders.filter(r => !r.fired && r.when > Date.now()).length;
+  const tl = Object.keys(D.lists).length;
+  const ti = Object.values(D.lists).reduce((s, l) => s + l.items.length, 0);
+  const me = monthTotal(); const tn = D.notes.length;
+  const pushSt = fcmToken ? '<span class="push-status push-on">🔔 Push attive</span>' : '<span class="push-status push-off">⚡ Solo locale</span>';
+  botSay(`<span class="tag t-sys">✦ STATISTICHE</span><br><br>
+◷ Promemoria attivi: <strong>${ar}</strong><br>
+☰ Liste: <strong>${tl}</strong> (${ti} elementi)<br>
+◎ Spese del mese: <strong>${me.toFixed(2)}€</strong><br>
+✎ Note salvate: <strong>${tn}</strong><br>
+🔔 Notifiche: ${pushSt}`);
+}
+
+// ═══════════ NOTIFICATIONS ═══════════
+async function reqNotifPerm() {
+  if (!('Notification' in window))
+    return botSay(`<span class="tag t-sys">⚙</span> Il browser non supporta le notifiche.`);
+  if (Notification.permission === 'denied')
+    return botSay(`<span class="tag t-sys">⚙</span> Notifiche <strong>bloccate</strong>. Vai nelle impostazioni del browser per consentirle.`);
+
+  if (Notification.permission === 'granted') {
+    if (fcmToken) return botSay(`<span class="tag t-push">🔔 PUSH ATTIVE</span><br>Le notifiche push sono già attive! Riceverai avvisi anche con l'app chiusa.`);
+    // Has permission but no FCM token yet
+    const token = await getFcmToken();
+    if (token) {
+      return botSay(`<span class="tag t-push">🔔 PUSH ATTIVE</span><br>Push configurate! Riceverai notifiche anche con l'app chiusa.`);
+    }
+    return botSay(`<span class="tag t-rem">✓ ATTIVATE</span><br>Notifiche locali attive. Push cloud non disponibile (controlla config Firebase).`);
+  }
+
+  botSay(`<span class="tag t-push">🔔 NOTIFICHE PUSH</span><br>
+Attiva le notifiche per ricevere avvisi anche <strong>con l'app chiusa</strong>.<br>
+<div class="perm-card">
+<p>I promemoria arriveranno come notifiche native del sistema, anche quando il browser non è aperto.</p>
+<button class="perm-btn" onclick="grantNotif()">🔔 Attiva Notifiche Push</button>
+</div>`);
+}
+
+async function grantNotif() {
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    D.notifPerm = true; save();
+    const token = await getFcmToken();
+    if (token) {
+      // Re-sync existing unfired reminders to Firestore
+      D.reminders.filter(r => !r.fired && r.when > Date.now()).forEach(saveReminderToCloud);
+      botSay(`<span class="tag t-push">🔔 PUSH ATTIVE</span><br>Perfetto! Riceverai notifiche anche con l'app completamente chiusa.<br><em>Tutti i promemoria esistenti sono stati sincronizzati.</em>`);
+    } else {
+      botSay(`<span class="tag t-rem">✓ ATTIVATE</span><br>Notifiche locali attive. Per push cloud, configura Firebase.`);
+    }
+    fireLocalNotif('Memo', 'Notifiche attivate con successo!');
+    updateStatus();
+  } else {
+    botSay(`<span class="tag t-sys">⚙</span> Notifiche non concesse.`);
+  }
+}
+
+function pushStatus() {
+  const perm = 'Notification' in window ? Notification.permission : 'non supportato';
+  const cloud = fcmToken ? 'Connesso' : 'Non attivo';
+  const fb = firebaseReady ? 'Connesso' : 'Offline';
+  botSay(`<span class="tag t-push">🔔 STATO NOTIFICHE</span><br><br>
+Permesso browser: <strong>${perm}</strong><br>
+Firebase: <strong>${fb}</strong><br>
+Push cloud: <strong>${cloud}</strong><br>
+Token: <code>${fcmToken ? fcmToken.slice(0, 20) + '…' : 'nessuno'}</code>`);
+}
+
+function fireLocalNotif(title, body) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      navigator.serviceWorker?.ready.then(reg => {
+        reg.showNotification(title, {
+          body, vibrate: [200, 100, 200], tag: 'memo-' + Date.now(),
+          renotify: true, requireInteraction: true,
+          icon: '/icon-192.png',
+          actions: [{ action: 'open', title: 'Apri Memo' }]
+        });
+      }).catch(() => new Notification(title, { body }));
+    } catch (e) { try { new Notification(title, { body }) } catch (e2) { } }
+  }
+}
+
+function showNotif(text) {
+  const b = $('notifBanner');
+  $('notifText').textContent = text;
+  b.classList.add('show');
+  if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+  setTimeout(() => b.classList.remove('show'), 6000);
+}
+function hideNotif() { $('notifBanner').classList.remove('show') }
+
+// ═══════════ PANELS ═══════════
+function showSheet(type) {
+  const o = $('overlay'), b = $('sheetBody');
+  if (type === 'help') {
+    b.innerHTML = `<h3>✦ Guida rapida</h3>
+    <div class="sitem" onclick="closeSheet();qsend('aiuto')"><div class="sicon" style="background:rgba(255,255,255,.04)">📖</div><div><div class="sitem-t">Tutti i comandi</div><div class="sitem-d">Lista completa</div></div></div>
+    <div class="sitem" onclick="closeSheet();qsend('ricordami comprare il latte alle 18:00')"><div class="sicon" style="background:var(--green-dim)">◷</div><div><div class="sitem-t">Esempio promemoria</div><div class="sitem-d">ricordami comprare il latte alle 18:00</div></div></div>
+    <div class="sitem" onclick="closeSheet();qsend('crea lista spesa')"><div class="sicon" style="background:var(--blue-dim)">☰</div><div><div class="sitem-t">Esempio lista</div><div class="sitem-d">crea lista spesa</div></div></div>
+    <div class="sitem" onclick="closeSheet();qsend('spesa 25€ pranzo')"><div class="sicon" style="background:var(--orange-dim)">◎</div><div><div class="sitem-t">Esempio spesa</div><div class="sitem-d">spesa 25€ pranzo</div></div></div>
+    <div class="sitem" onclick="closeSheet();qsend('nota chiamare il meccanico')"><div class="sicon" style="background:var(--purple-dim)">✎</div><div><div class="sitem-t">Esempio nota</div><div class="sitem-d">nota chiamare il meccanico</div></div></div>
+    <div class="sitem" onclick="closeSheet();qsend('attiva notifiche')"><div class="sicon" style="background:var(--accent-dim)">🔔</div><div><div class="sitem-t">Attiva push</div><div class="sitem-d">Notifiche anche ad app chiusa</div></div></div>`;
+  } else if (type === 'stats') {
+    const ar = D.reminders.filter(r => !r.fired && r.when > Date.now()).length;
+    const tl = Object.keys(D.lists).length;
+    const ti = Object.values(D.lists).reduce((s, l) => s + l.items.length, 0);
+    const me = monthTotal(); const tn = D.notes.length; const te = D.expenses.length;
+    const pushSt = fcmToken ? '<span class="push-status push-on" style="font-size:12px">Push attive</span>' : '<span class="push-status push-off" style="font-size:12px">Solo locale</span>';
+    b.innerHTML = `<h3>◎ Statistiche</h3>
+    <div class="sitem"><div class="sicon" style="background:var(--green-dim)">◷</div><div><div class="sitem-t">${ar} promemoria attivi</div><div class="sitem-d">${D.reminders.length} totali</div></div></div>
+    <div class="sitem"><div class="sicon" style="background:var(--blue-dim)">☰</div><div><div class="sitem-t">${tl} liste</div><div class="sitem-d">${ti} elementi</div></div></div>
+    <div class="sitem"><div class="sicon" style="background:var(--orange-dim)">◎</div><div><div class="sitem-t">${me.toFixed(2)}€ questo mese</div><div class="sitem-d">${te} spese totali</div></div></div>
+    <div class="sitem"><div class="sicon" style="background:var(--purple-dim)">✎</div><div><div class="sitem-t">${tn} note</div><div class="sitem-d">Salvate in locale</div></div></div>
+    <div class="sitem"><div class="sicon" style="background:var(--accent-dim)">🔔</div><div><div class="sitem-t">Notifiche</div><div class="sitem-d">${pushSt}</div></div></div>`;
+  }
+  o.classList.add('on');
+}
+function closeSheet() { $('overlay').classList.remove('on') }
+
+// ═══════════ BACKGROUND TIMER CHECK ═══════════
+setInterval(() => {
+  D.reminders.forEach(r => {
+    if (!r.fired && r.when <= Date.now()) {
+      r.fired = true; save();
+      showNotif(r.text);
+      addMsg(`<span class="tag t-rem">⏰ PROMEMORIA</span><br><strong>${esc(r.text)}</strong><br><em>È il momento!</em>`, true);
+      fireLocalNotif('Memo — Promemoria', r.text);
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+  });
+}, 30000);
+
+// ═══════════ SERVICE WORKER ═══════════
+async function initSW() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    // Register Firebase messaging SW
+    await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    console.log('[Memo] Service Worker registrato');
+  } catch (e) {
+    // Fallback: inline SW if firebase-messaging-sw.js not found
+    try {
+      const code = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(clients.matchAll({type:'window'}).then(c=>{if(c.length)return c[0].focus();return clients.openWindow('/')}))});`;
+      await navigator.serviceWorker.register(URL.createObjectURL(new Blob([code], { type: 'application/javascript' })));
+    } catch (e2) { }
+  }
+}
+
+// ═══════════ INIT ═══════════
+async function init() {
+  await initSW();
+  initFirebase();
+
+  // Try to get FCM token if permission already granted
+  if ('Notification' in window && Notification.permission === 'granted') {
+    await getFcmToken();
+    updateStatus();
+  }
+
+  // Reschedule local reminders
+  D.reminders.filter(r => !r.fired && r.when > Date.now()).forEach(scheduleLocal);
+
+  // Welcome
+  addMsg(`Ciao! Sono <strong>Memo</strong>, il tuo assistente personale.<br><br>
+◷ <strong>Promemoria</strong> con notifiche push<br>
+☰ <strong>Liste</strong> della spesa e to-do<br>
+◎ <strong>Contabilità</strong> delle spese<br>
+✎ <strong>Note</strong> e appunti<br><br>
+Scrivi <strong>aiuto</strong> o tocca i pulsanti qui sopra.`, true, true);
+
+  // Push suggestion
+  if (!D.notifPerm && 'Notification' in window && Notification.permission !== 'granted') {
+    setTimeout(() => {
+      addMsg(`<span class="tag t-push">💡 CONSIGLIO</span><br>Scrivi <strong>attiva notifiche</strong> per ricevere promemoria anche <strong>ad app chiusa</strong>.`, true);
+    }, 2000);
+  }
+}
+
+init();
+</script>
+
+</body>
+</html>
