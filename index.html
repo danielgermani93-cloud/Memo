@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#08090d">
+<link rel="manifest" href="/manifest.json">
 <title>Memo — Assistente Personale</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -366,6 +367,30 @@ html,body{
 .push-on{background:var(--green-dim);color:var(--green)}
 .push-off{background:var(--orange-dim);color:var(--orange)}
 
+/* ─── WHATSAPP ─── */
+.t-wa{background:rgba(37,211,102,.12);color:#25d366;border:1px solid rgba(37,211,102,.2)}
+.wa-steps{padding-left:1.3em;margin:10px 0 4px;display:flex;flex-direction:column;gap:5px}
+.wa-steps li{font-size:13px;color:var(--text-secondary)}
+.wa-form{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.wa-input{
+  background:var(--bg-deep);border:1.5px solid rgba(255,255,255,.08);
+  border-radius:var(--radius-sm);color:var(--text-primary);
+  padding:11px 14px;font-family:var(--font);font-size:14px;outline:none;
+  transition:border-color .2s;
+}
+.wa-input:focus{border-color:rgba(37,211,102,.4)}
+.wa-input::placeholder{color:var(--text-tertiary)}
+.wa-btn{
+  background:linear-gradient(135deg,#25d366 0%,#1aab55 100%);
+  color:#000;border:none;border-radius:var(--radius-sm);
+  padding:11px 18px;font-family:var(--font);font-size:14px;
+  font-weight:600;cursor:pointer;transition:all .2s;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.wa-btn:active{transform:scale(.97);opacity:.9}
+.wa-status-on{background:rgba(37,211,102,.12);color:#25d366}
+.wa-status-off{background:var(--orange-dim);color:var(--orange)}
+
 @media(max-width:380px){
   .bbl{max-width:88%;padding:10px 13px;font-size:13px}
   .hdr{padding-left:14px;padding-right:14px}
@@ -401,6 +426,7 @@ html,body{
     <div class="qchip" onclick="qsend('le mie note')"><span class="qi">✎</span>Note</div>
     <div class="qchip" onclick="qsend('spese del mese')"><span class="qi">◎</span>Spese</div>
     <div class="qchip" onclick="qsend('promemoria attivi')"><span class="qi">◷</span>Promemoria</div>
+    <div class="qchip" onclick="qsend('configura whatsapp')"><span class="qi">💬</span>WhatsApp</div>
   </div>
 
   <div class="chat" id="chat"></div>
@@ -518,8 +544,15 @@ async function deleteReminderFromCloud(id) {
 
 function updateStatus() {
   const sub = document.getElementById('hdrSub');
-  if (firebaseReady && fcmToken) {
+  const waOn = waConfig && waConfig.enabled && waConfig.phone;
+  if (firebaseReady && fcmToken && waOn) {
+    sub.textContent = 'Push + WhatsApp attive';
+    sub.className = 'hdr-sub connected';
+  } else if (firebaseReady && fcmToken) {
     sub.textContent = 'Push attive · Sempre attivo';
+    sub.className = 'hdr-sub connected';
+  } else if (waOn) {
+    sub.textContent = '💬 WhatsApp attivo · Online';
     sub.className = 'hdr-sub connected';
   } else if (firebaseReady) {
     sub.textContent = 'Online · Notifiche locali';
@@ -528,6 +561,93 @@ function updateStatus() {
     sub.textContent = 'Offline · Notifiche locali';
     sub.className = 'hdr-sub offline';
   }
+}
+
+// ═══════════ WHATSAPP (CallMeBot) ═══════════
+let waConfig = (() => { try { return JSON.parse(localStorage.getItem('memo_wa')) || {} } catch(e) { return {} } })();
+const saveWA = () => localStorage.setItem('memo_wa', JSON.stringify(waConfig));
+
+async function sendWhatsApp(message) {
+  if (!waConfig.enabled || !waConfig.phone || !waConfig.apikey) return false;
+  try {
+    const text = encodeURIComponent('🔔 Memo: ' + message);
+    await fetch(
+      'https://api.callmebot.com/whatsapp.php?phone=' + waConfig.phone + '&text=' + text + '&apikey=' + waConfig.apikey,
+      { mode: 'no-cors' }
+    );
+    return true;
+  } catch (e) {
+    console.warn('[Memo] WhatsApp invio fallito:', e.message);
+    return false;
+  }
+}
+
+function setupWhatsApp() {
+  const ph = waConfig.phone || '';
+  const ak = waConfig.apikey || '';
+  botSay(`<span class="tag t-wa">💬 WHATSAPP</span><br>
+Ricevi i <strong>promemoria direttamente su WhatsApp</strong> tramite CallMeBot (gratuito).<br><br>
+<ol class="wa-steps">
+  <li>Salva il numero <strong>+34 644 59 71 43</strong> in rubrica</li>
+  <li>Invia su WhatsApp: <code>I allow callmebot to send me messages</code></li>
+  <li>Ricevi l'<strong>API Key</strong> di risposta</li>
+  <li>Inserisci i tuoi dati qui sotto:</li>
+</ol>
+<div class="wa-form">
+  <input class="wa-input" id="waPhone" type="tel" placeholder="Numero (es. 393401234567 — senza +)" value="${ph}">
+  <input class="wa-input" id="waKey" type="text" placeholder="API Key ricevuta da CallMeBot" value="${ak}">
+  <button class="wa-btn" onclick="saveWAConfig()">💬 Salva e testa connessione</button>
+</div>`);
+}
+
+async function saveWAConfig() {
+  const phone = (document.getElementById('waPhone')?.value || '').trim().replace(/[^0-9]/g, '');
+  const apikey = (document.getElementById('waKey')?.value || '').trim();
+  if (!phone) return botSay('<span class="tag t-wa">💬 WHATSAPP</span><br>Inserisci il numero di telefono.');
+  if (!apikey) return botSay('<span class="tag t-wa">💬 WHATSAPP</span><br>Inserisci l\'API key ricevuta da CallMeBot.');
+  waConfig = { phone, apikey, enabled: true };
+  saveWA();
+  updateStatus();
+  const text = encodeURIComponent('✅ Memo connesso! Riceverai i promemoria qui su WhatsApp.');
+  try {
+    await fetch(
+      'https://api.callmebot.com/whatsapp.php?phone=' + phone + '&text=' + text + '&apikey=' + apikey,
+      { mode: 'no-cors' }
+    );
+    botSay(`<span class="tag t-wa">💬 WHATSAPP ATTIVO</span><br>
+✅ Configurazione salvata!<br>
+Ti ho inviato un messaggio di test su WhatsApp.<br>
+<em>D'ora in poi i promemoria arriveranno anche su WhatsApp.</em><br><br>
+Scrivi <strong>stato whatsapp</strong> per verificare o <strong>disattiva whatsapp</strong> per disabilitarlo.`);
+  } catch (e) {
+    botSay(`<span class="tag t-wa">💬 WHATSAPP ATTIVO</span><br>
+✅ Configurazione salvata!<br>
+⚠️ Messaggio di test non inviato — verifica il numero e l'API key.<br>
+<em>Se hai inserito dati corretti, le notifiche funzioneranno comunque.</em>`);
+  }
+}
+
+function waStatus() {
+  if (!waConfig.enabled || !waConfig.phone) {
+    botSay(`<span class="tag t-wa">💬 WHATSAPP</span><br>
+<span class="push-status wa-status-off">Non configurato</span><br><br>
+Scrivi <strong>configura whatsapp</strong> per iniziare.`);
+  } else {
+    botSay(`<span class="tag t-wa">💬 WHATSAPP</span><br>
+<span class="push-status wa-status-on">✓ Attivo</span><br><br>
+Numero: <code>+${waConfig.phone}</code><br>
+API Key: <code>${waConfig.apikey.slice(0, 10)}…</code><br><br>
+Scrivi <strong>disattiva whatsapp</strong> per disabilitare le notifiche WhatsApp.`);
+  }
+}
+
+function disableWhatsApp() {
+  waConfig.enabled = false;
+  saveWA();
+  updateStatus();
+  botSay(`<span class="tag t-wa">💬 WHATSAPP</span><br>
+Notifiche WhatsApp disattivate.<br>
+<em>Scrivi <strong>configura whatsapp</strong> per riattivare.</em>`);
 }
 
 // ═══════════ LOCAL STORE ═══════════
@@ -613,6 +733,9 @@ function parse(c, o) {
   if (c === 'reset tutto') { D = def(); save(); return botSay(`<span class="tag t-del">RESET</span><br>Tutti i dati cancellati.`) }
   if (c === 'attiva notifiche' || c === 'notifiche') return reqNotifPerm();
   if (c === 'stato push' || c === 'stato notifiche') return pushStatus();
+  if (/^(configura whatsapp|connetti whatsapp|whatsapp|imposta whatsapp|setup whatsapp)$/.test(c)) return setupWhatsApp();
+  if (/^(stato whatsapp|whatsapp stato|whatsapp attivo)$/.test(c)) return waStatus();
+  if (/^(disattiva whatsapp|disabilita whatsapp|rimuovi whatsapp)$/.test(c)) return disableWhatsApp();
   botSay(`Non ho riconosciuto il comando.<br>Scrivi <strong>aiuto</strong> per la lista completa.`);
 }
 
@@ -639,7 +762,10 @@ function helpHTML() {
 <code>le mie note</code> · <code>cerca [parola]</code><br>
 <code>elimina nota [N]</code><br><br>
 <span class="tag t-push">🔔 NOTIFICHE</span><br>
-<code>attiva notifiche</code> · <code>stato push</code><br>
+<code>attiva notifiche</code> · <code>stato push</code><br><br>
+<span class="tag t-wa">💬 WHATSAPP</span><br>
+<code>configura whatsapp</code> · <code>stato whatsapp</code><br>
+<code>disattiva whatsapp</code><br><br>
 <code>statistiche</code>`;
 }
 
@@ -657,13 +783,17 @@ function mkReminder(c, o) {
   saveReminderToCloud(r); // 🔥 Sync to Firebase
 
   const wd = new Date(when);
+  const waOn = waConfig && waConfig.enabled && waConfig.phone;
   const pushLabel = fcmToken
     ? `<br><span class="push-status push-on">🔔 Push attiva</span>`
     : `<br><span class="push-status push-off">⚡ Solo locale</span>`;
+  const waLabel = waOn
+    ? `<br><span class="push-status wa-status-on">💬 WhatsApp attivo</span>`
+    : '';
 
   botSay(`<span class="tag t-rem">◷ PROMEMORIA</span><br>
 <strong>${esc(what)}</strong><br>
-${wd.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })} alle ${hm(wd)}${pushLabel}`);
+${wd.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })} alle ${hm(wd)}${pushLabel}${waLabel}`);
 }
 
 function scheduleLocal(r) {
@@ -674,6 +804,7 @@ function scheduleLocal(r) {
     showNotif(r.text);
     botSay(`<span class="tag t-rem">⏰ PROMEMORIA</span><br><strong>${esc(r.text)}</strong><br><em>È il momento!</em>`);
     fireLocalNotif('Memo — Promemoria', r.text);
+    sendWhatsApp(r.text);
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   }, Math.min(ms, 2147483647));
 }
@@ -842,12 +973,14 @@ function showStats() {
   const ti = Object.values(D.lists).reduce((s, l) => s + l.items.length, 0);
   const me = monthTotal(); const tn = D.notes.length;
   const pushSt = fcmToken ? '<span class="push-status push-on">🔔 Push attive</span>' : '<span class="push-status push-off">⚡ Solo locale</span>';
+  const waSt = (waConfig && waConfig.enabled && waConfig.phone) ? '<span class="push-status wa-status-on">💬 WhatsApp attivo</span>' : '<span class="push-status push-off">💬 Non configurato</span>';
   botSay(`<span class="tag t-sys">✦ STATISTICHE</span><br><br>
 ◷ Promemoria attivi: <strong>${ar}</strong><br>
 ☰ Liste: <strong>${tl}</strong> (${ti} elementi)<br>
 ◎ Spese del mese: <strong>${me.toFixed(2)}€</strong><br>
 ✎ Note salvate: <strong>${tn}</strong><br>
-🔔 Notifiche: ${pushSt}`);
+🔔 Notifiche: ${pushSt}<br>
+💬 WhatsApp: ${waSt}`);
 }
 
 // ═══════════ NOTIFICATIONS ═══════════
@@ -898,11 +1031,16 @@ function pushStatus() {
   const perm = 'Notification' in window ? Notification.permission : 'non supportato';
   const cloud = fcmToken ? 'Connesso' : 'Non attivo';
   const fb = firebaseReady ? 'Connesso' : 'Offline';
+  const waOn = waConfig && waConfig.enabled && waConfig.phone;
+  const waLine = waOn
+    ? `💬 WhatsApp: <strong style="color:#25d366">Attivo (+${waConfig.phone})</strong><br>`
+    : `💬 WhatsApp: <strong>Non configurato</strong> — scrivi <em>configura whatsapp</em><br>`;
   botSay(`<span class="tag t-push">🔔 STATO NOTIFICHE</span><br><br>
 Permesso browser: <strong>${perm}</strong><br>
 Firebase: <strong>${fb}</strong><br>
 Push cloud: <strong>${cloud}</strong><br>
-Token: <code>${fcmToken ? fcmToken.slice(0, 20) + '…' : 'nessuno'}</code>`);
+Token: <code>${fcmToken ? fcmToken.slice(0, 20) + '…' : 'nessuno'}</code><br>
+${waLine}`);
 }
 
 function fireLocalNotif(title, body) {
@@ -939,19 +1077,22 @@ function showSheet(type) {
     <div class="sitem" onclick="closeSheet();qsend('crea lista spesa')"><div class="sicon" style="background:var(--blue-dim)">☰</div><div><div class="sitem-t">Esempio lista</div><div class="sitem-d">crea lista spesa</div></div></div>
     <div class="sitem" onclick="closeSheet();qsend('spesa 25€ pranzo')"><div class="sicon" style="background:var(--orange-dim)">◎</div><div><div class="sitem-t">Esempio spesa</div><div class="sitem-d">spesa 25€ pranzo</div></div></div>
     <div class="sitem" onclick="closeSheet();qsend('nota chiamare il meccanico')"><div class="sicon" style="background:var(--purple-dim)">✎</div><div><div class="sitem-t">Esempio nota</div><div class="sitem-d">nota chiamare il meccanico</div></div></div>
-    <div class="sitem" onclick="closeSheet();qsend('attiva notifiche')"><div class="sicon" style="background:var(--accent-dim)">🔔</div><div><div class="sitem-t">Attiva push</div><div class="sitem-d">Notifiche anche ad app chiusa</div></div></div>`;
+    <div class="sitem" onclick="closeSheet();qsend('attiva notifiche')"><div class="sicon" style="background:var(--accent-dim)">🔔</div><div><div class="sitem-t">Attiva push</div><div class="sitem-d">Notifiche anche ad app chiusa</div></div></div>
+    <div class="sitem" onclick="closeSheet();qsend('configura whatsapp')"><div class="sicon" style="background:rgba(37,211,102,.1)">💬</div><div><div class="sitem-t">Connetti WhatsApp</div><div class="sitem-d">Ricevi promemoria su WhatsApp</div></div></div>`;
   } else if (type === 'stats') {
     const ar = D.reminders.filter(r => !r.fired && r.when > Date.now()).length;
     const tl = Object.keys(D.lists).length;
     const ti = Object.values(D.lists).reduce((s, l) => s + l.items.length, 0);
     const me = monthTotal(); const tn = D.notes.length; const te = D.expenses.length;
     const pushSt = fcmToken ? '<span class="push-status push-on" style="font-size:12px">Push attive</span>' : '<span class="push-status push-off" style="font-size:12px">Solo locale</span>';
+    const waStSheet = (waConfig && waConfig.enabled && waConfig.phone) ? '<span class="push-status wa-status-on" style="font-size:12px">Attivo</span>' : '<span class="push-status push-off" style="font-size:12px">Non configurato</span>';
     b.innerHTML = `<h3>◎ Statistiche</h3>
     <div class="sitem"><div class="sicon" style="background:var(--green-dim)">◷</div><div><div class="sitem-t">${ar} promemoria attivi</div><div class="sitem-d">${D.reminders.length} totali</div></div></div>
     <div class="sitem"><div class="sicon" style="background:var(--blue-dim)">☰</div><div><div class="sitem-t">${tl} liste</div><div class="sitem-d">${ti} elementi</div></div></div>
     <div class="sitem"><div class="sicon" style="background:var(--orange-dim)">◎</div><div><div class="sitem-t">${me.toFixed(2)}€ questo mese</div><div class="sitem-d">${te} spese totali</div></div></div>
     <div class="sitem"><div class="sicon" style="background:var(--purple-dim)">✎</div><div><div class="sitem-t">${tn} note</div><div class="sitem-d">Salvate in locale</div></div></div>
-    <div class="sitem"><div class="sicon" style="background:var(--accent-dim)">🔔</div><div><div class="sitem-t">Notifiche</div><div class="sitem-d">${pushSt}</div></div></div>`;
+    <div class="sitem"><div class="sicon" style="background:var(--accent-dim)">🔔</div><div><div class="sitem-t">Notifiche push</div><div class="sitem-d">${pushSt}</div></div></div>
+    <div class="sitem" onclick="closeSheet();qsend('configura whatsapp')"><div class="sicon" style="background:rgba(37,211,102,.1)">💬</div><div><div class="sitem-t">WhatsApp</div><div class="sitem-d">${waStSheet}</div></div></div>`;
   }
   o.classList.add('on');
 }
@@ -965,6 +1106,7 @@ setInterval(() => {
       showNotif(r.text);
       addMsg(`<span class="tag t-rem">⏰ PROMEMORIA</span><br><strong>${esc(r.text)}</strong><br><em>È il momento!</em>`, true);
       fireLocalNotif('Memo — Promemoria', r.text);
+      sendWhatsApp(r.text);
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
   });
@@ -1001,11 +1143,12 @@ async function init() {
   D.reminders.filter(r => !r.fired && r.when > Date.now()).forEach(scheduleLocal);
 
   // Welcome
+  const waActive = waConfig && waConfig.enabled && waConfig.phone;
   addMsg(`Ciao! Sono <strong>Memo</strong>, il tuo assistente personale.<br><br>
-◷ <strong>Promemoria</strong> con notifiche push<br>
+◷ <strong>Promemoria</strong> con notifiche push${waActive ? ' e WhatsApp' : ''}<br>
 ☰ <strong>Liste</strong> della spesa e to-do<br>
 ◎ <strong>Contabilità</strong> delle spese<br>
-✎ <strong>Note</strong> e appunti<br><br>
+✎ <strong>Note</strong> e appunti<br>${waActive ? '' : '<br>💬 Scrivi <strong>configura whatsapp</strong> per ricevere promemoria su WhatsApp.'}<br>
 Scrivi <strong>aiuto</strong> o tocca i pulsanti qui sopra.`, true, true);
 
   // Push suggestion
